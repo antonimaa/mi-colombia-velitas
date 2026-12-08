@@ -903,10 +903,17 @@ async function pipe(bytes,T2){return new Uint8Array(await new Response(new Blob(
 async function pack(o){const by=new TextEncoder().encode(JSON.stringify(o));if('CompressionStream' in window){try{return'z'+b32e(await pipe(by,new CompressionStream('deflate-raw')))}catch(e){}}return'r'+b32e(by)}
 async function unpack(s){const k=s[0],by=b32d(s.slice(1));const raw=k==='z'?await pipe(by,new DecompressionStream('deflate-raw')):by;return JSON.parse(new TextDecoder().decode(raw))}
 function baseURL(){return location.href.split('#')[0]}
-$('#sMake').onclick=async()=>{const d=sendData();if(!d.c.length){flashHint('Escoge al menos una velita para enviar');return}
-  S.me=d.fr||S.me;save();const code=await pack(d);const url=baseURL()+'#v-'+code;$('#sUrl').value=url;$('#sLink').classList.add('on');
-  let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch(e){try{$('#sUrl').select();ok=document.execCommand('copy')}catch(_){}}
-  $('#sNote').textContent=ok?'Link copiado. Pégalo en un chat y quien lo abra verá tus velitas con el mensaje.':'Selecciona el link y cópialo para enviarlo.';$('#sUrl').scrollIntoView({block:'nearest'})};
+function copiarConTexto(t){const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
+async function copiarLink(url,intento){let ok=await intento;if(!ok){try{await navigator.clipboard.writeText(url);ok=true}catch(e){ok=copiarConTexto(url)}}return ok}
+function avisoCopiado(ok){const b=$('#sMake'),t=b.lastChild;clearTimeout(b._t);t.textContent=ok?'¡Link copiado!':'Crear link';b._t=setTimeout(()=>{t.textContent='Crear link'},2600);
+  $('#sNote').textContent=ok?'Link copiado. Pégalo en un chat y quien lo abra verá tus velitas con el mensaje.':'Toca el link para copiarlo y enviarlo.';if(ok)flashHint('¡Link copiado! Ya puedes pegarlo y enviarlo')}
+$('#sMake').onclick=()=>{const d=sendData();if(!d.c.length){flashHint('Escoge al menos una velita para enviar');return}
+  S.me=d.fr||S.me;save();
+  const link=pack(d).then(code=>baseURL()+'#v-'+code);
+  let intento=Promise.resolve(false);
+  if(navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem){try{intento=navigator.clipboard.write([new ClipboardItem({'text/plain':link.then(u=>new Blob([u],{type:'text/plain'}))})]).then(()=>true,()=>false)}catch(e){}}
+  link.then(async url=>{$('#sUrl').value=url;$('#sLink').classList.add('on');avisoCopiado(await copiarLink(url,intento));$('#sUrl').scrollIntoView({block:'nearest'})})};
+$('#sUrl').onclick=async()=>{const url=$('#sUrl').value;if(!url)return;$('#sUrl').select();avisoCopiado(await copiarLink(url,Promise.resolve(false)))};
 $('#sTry').onclick=()=>{const d=sendData();if(!d.c.length){flashHint('Escoge al menos una velita');return}$('#send').hidden=true;showGift(d,true)};
 
 const gs=new T.Scene();gs.background=new T.Color('#05071a');gs.fog=new T.Fog('#05071a',6,20);
